@@ -42,7 +42,7 @@ Repository = "https://github.com/TencentCloudADP/youtu-agent"
 
 [project.optional-dependencies]
 litllm = ["litellm>=1.77.0"]
-search = ["crawl4ai>=0.7.4"]
+search = ["crawl4ai>=0.9.0"]
 scholar = ["arxiv>=2.3.0"]
 wiki = ["wikipedia-api>=0.8.1"]
 e2b = ["e2b>=2.5.0", "e2b-code-interpreter>=2.2.1"]
