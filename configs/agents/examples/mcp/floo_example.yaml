@@ -1,0 +1,19 @@
+# @package _global_
+defaults:
+  - /model/base@model
+  - _self_
+
+agent:
+    name: mcp_floo_example
+    instructions: "Use the tools to answer the questions."
+
+toolkits:
+  floo:
+    name: floo
+    mode: mcp
+    activated_tools: null
+    mcp_transport: streamable_http
+    config:
+      url: https://api.getfloo.com/mcp
+      headers:
+        Authorization: "Bearer ${oc.env:FLOO_KEY}"

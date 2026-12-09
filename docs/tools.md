@@ -37,6 +37,13 @@ We provide examples of MCP toolkits in the `examples/mcp` directory, including t
 python examples/mcp/stdio_example/main.py
 ```
 
+The `floo_example` connects to a hosted remote MCP server instead of a local one: [Floo](https://getfloo.com), a platform for building and running production web apps with your agent (hosting, Postgres, auth, scheduled jobs and storage, managed through MCP). It uses the `streamable_http` transport against `https://api.getfloo.com/mcp` and sends your Floo API key as a Bearer token, read from the `FLOO_KEY` environment variable (see the [Floo MCP guide](https://getfloo.com/docs/guides/mcp)):
+
+```sh
+export FLOO_KEY=<your Floo API key>
+python examples/mcp/floo_example/main.py
+```
+
 If you are not familiar with MCP, please refer to the [MCP documentation](https://modelcontextprotocol.io/docs/getting-started/intro).
 
 
