@@ -24,7 +24,14 @@ from .common import (
     handle_raw_stream_events,
     handle_tool_call_output,
 )
-from .security import ProtectedStaticFileHandler, ensure_safe_bind, is_origin_allowed, require_token
+from .security import (
+    ProtectedStaticFileHandler,
+    RootRedirectHandler,
+    ensure_safe_bind,
+    is_origin_allowed,
+    require_token,
+    require_trusted_host,
+)
 
 # Add a visible deprecation warning that will be shown when the module is imported
 warnings.simplefilter("always", DeprecationWarning)  # Ensure deprecation warnings are shown
@@ -50,10 +57,11 @@ class WebSocketHandler(tornado.websocket.WebSocketHandler):
         self.example_query = example_query
 
     def prepare(self):
+        require_trusted_host(self, self.settings.get("bind_ip"))
         require_token(self)
 
     def check_origin(self, origin):
-        return is_origin_allowed(self, origin)
+        return is_origin_allowed(self, origin, self.settings.get("bind_ip"))
 
     def open(self):
         # print("WebSocket opened")
@@ -173,7 +181,7 @@ class WebUIChatbot:
                 (r"/ws", WebSocketHandler, {"agent": self.agent, "example_query": self.example_query}),
                 (
                     r"/",
-                    tornado.web.RedirectHandler,
+                    RootRedirectHandler,
                     {"url": "/index.html"},
                 ),
                 (
@@ -183,12 +191,14 @@ class WebUIChatbot:
                 ),
             ],
             debug=autoload,
+            bind_ip=getattr(self, "bind_ip", None),
         )
 
     async def __launch(self, port: int = 8848, ip: str = "127.0.0.1", autoload: bool | None = None):
         if hasattr(self.agent, "build"):
             await self.agent.build()
         ensure_safe_bind(ip)
+        self.bind_ip = ip
         app = self.make_app()
         app.listen(port, address=ip)
         print(f"Server started at http://{ip}:{port}/")

@@ -36,6 +36,7 @@ async def server(tmp_path, monkeypatch):
     monkeypatch.setenv("UTU_LLM_API_KEY", "dummy")
     monkeypatch.delenv("UTU_WEBUI_TOKEN", raising=False)
     monkeypatch.delenv("UTU_WEBUI_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("UTU_WEBUI_ALLOWED_HOSTS", raising=False)
     monkeypatch.setattr(webui_agents, "WORKSPACE_ROOT", str(tmp_path / "sessions"))
     static = tmp_path / "static"
     static.mkdir()
@@ -150,6 +151,80 @@ async def test_cross_origin_requests_rejected(server):
     with pytest.raises(tornado.httpclient.HTTPClientError) as exc:
         await tornado.websocket.websocket_connect(request)
     assert exc.value.code == 403
+
+
+async def _get(host: str, path: str, headers: dict | None = None):
+    return await tornado.httpclient.AsyncHTTPClient().fetch(
+        f"http://{host}{path}", headers=headers or {}, raise_error=False
+    )
+
+
+def _rebind_host(host: str) -> str:
+    """What a browser sends after rebinding the attacker's domain to 127.0.0.1: the domain and the real port."""
+    return f"rebind.attacker.example:{host.rsplit(':', 1)[1]}"
+
+
+async def test_dns_rebinding_host_rejected(server):
+    """The report's attack: Host and Origin are both the attacker's domain, so only a server-side Host list stops it."""
+    host, workspace = server
+    rebind = _rebind_host(host)
+    origin = f"http://{rebind}"
+
+    resp = await _upload(host, "a.txt", b"x", headers={"Host": rebind, "Origin": origin})
+    assert resp.code == 403
+    assert (await _get(host, "/index.html", headers={"Host": rebind})).code == 403
+    assert (await _get(host, "/", headers={"Host": rebind})).code == 403
+
+    request = tornado.httpclient.HTTPRequest(f"ws://{host}/ws", headers={"Host": rebind, "Origin": origin})
+    with pytest.raises(tornado.httpclient.HTTPClientError) as exc:
+        await tornado.websocket.websocket_connect(request)
+    assert exc.value.code == 403
+    assert os.listdir(workspace) == []
+
+
+async def test_loopback_hosts_accepted(server):
+    host, _ = server
+    port = host.rsplit(":", 1)[1]
+    for name in ("127.0.0.1", "localhost"):
+        local = f"{name}:{port}"
+        assert (await _get(host, "/index.html", headers={"Host": local})).code == 200
+        resp = await _upload(host, "a.txt", b"x", headers={"Host": local, "Origin": f"http://{local}"})
+        assert resp.code == 200
+    ws = await tornado.websocket.websocket_connect(
+        tornado.httpclient.HTTPRequest(f"ws://{host}/ws", headers={"Host": f"localhost:{port}"})
+    )
+    ws.close()
+
+
+async def test_allowed_hosts_env(server, monkeypatch):
+    host, _ = server
+    port = host.rsplit(":", 1)[1]
+    monkeypatch.setenv("UTU_WEBUI_ALLOWED_HOSTS", f"dev.internal, other.example:{port}")
+    assert (await _get(host, "/index.html", headers={"Host": "dev.internal"})).code == 200
+    resp = await _upload(
+        host, "a.txt", b"x", headers={"Host": f"other.example:{port}", "Origin": f"http://other.example:{port}"}
+    )
+    assert resp.code == 200
+    assert (await _get(host, "/index.html", headers={"Host": "not-listed.example"})).code == 403
+
+
+async def test_origin_must_match_scheme_and_port(server):
+    host, _ = server
+    port = host.rsplit(":", 1)[1]
+    # right host, wrong port
+    assert (await _upload(host, "a.txt", b"x", headers={"Origin": f"http://127.0.0.1:{int(port) + 1}"})).code == 403
+    # right host and port, wrong scheme
+    assert (await _upload(host, "a.txt", b"x", headers={"Origin": f"https://{host}"})).code == 403
+    # a loopback alias of the same server still passes
+    assert (await _upload(host, "a.txt", b"x", headers={"Origin": f"http://localhost:{port}"})).code == 200
+
+
+@pytest.mark.parametrize("bad_host", ["", "evil.example:notaport", "a b.example", "evil.example:99999"])
+async def test_malformed_host_rejected(server, bad_host):
+    host, _ = server
+    # Tornado's own parser answers 400 for a syntactically invalid Host before the handler runs; either way it is not
+    # served.
+    assert (await _get(host, "/index.html", headers={"Host": bad_host})).code in (400, 403)
 
 
 async def test_allowed_origins_env(server, monkeypatch):

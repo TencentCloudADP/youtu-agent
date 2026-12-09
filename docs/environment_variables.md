@@ -132,6 +132,10 @@ UTU_WEBUI_TOKEN=
 UTU_WEBUI_ALLOW_INSECURE=false
 # Extra origins allowed to connect to /ws and /upload, comma separated (default: same origin only)
 UTU_WEBUI_ALLOWED_ORIGINS=
+# Extra host names the WebUI answers to, comma separated, e.g. "dev.internal, agent.example:8848"; without a port
+# any port matches. Loopback names (127.0.0.1, localhost, [::1]) are always accepted on the server's own port.
+# Required for a non-loopback bind reached by a public name (reverse proxy); a loopback bind accepts nothing else.
+UTU_WEBUI_ALLOWED_HOSTS=
 # Whether to enable auto reload for tornado server
 UTU_WEBUI_AUTOLOAD=false
 ```

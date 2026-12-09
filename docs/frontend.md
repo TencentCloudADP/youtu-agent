@@ -112,6 +112,7 @@ For development, you can set `UTU_WEBUI_AUTOLOAD=true` to enable auto reload for
 
 The WebUI runs agents that may execute shell commands, so treat access to it as access to the host.
 
-- `/ws` and `/upload` only accept requests from the page's own origin. To use a frontend served elsewhere (e.g. the Vite dev server), list it in `UTU_WEBUI_ALLOWED_ORIGINS` (comma separated).
+- Every request must carry a `Host` the server answers to: `127.0.0.1`, `localhost` or `[::1]` with the server's own port, or a name listed in `UTU_WEBUI_ALLOWED_HOSTS` (comma separated). Anything else gets 403, which is what stops a DNS-rebinding page from reaching the local WebUI.
+- `/ws` and `/upload` only accept requests from the page's own origin, compared by scheme, host and port. To use a frontend served elsewhere (e.g. the Vite dev server), list it in `UTU_WEBUI_ALLOWED_ORIGINS` (comma separated).
 - `switch_agent` only accepts configs listed by `list_agents` (`configs/agents/{examples,simple,orchestra,orchestrator,generated}/*.yaml`).
 - When the server listens on a non-loopback address, `UTU_WEBUI_TOKEN` is required: without it the server refuses to start, unless `UTU_WEBUI_ALLOW_INSECURE=true` (only behind an authenticating reverse proxy). Open `http://<host>:<port>/?token=<token>` once; the server stores the token in an HttpOnly cookie and then requires it on every request (the `X-UTU-WebUI-Token` header also works).

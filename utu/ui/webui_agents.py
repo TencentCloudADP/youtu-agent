@@ -41,7 +41,14 @@ from .common import (
     handle_raw_stream_events,
     handle_tool_call_output,
 )
-from .security import ProtectedStaticFileHandler, ensure_safe_bind, is_origin_allowed, require_token
+from .security import (
+    ProtectedStaticFileHandler,
+    RootRedirectHandler,
+    ensure_safe_bind,
+    is_origin_allowed,
+    require_token,
+    require_trusted_host,
+)
 
 CONFIG_PATH = DIR_ROOT / "configs" / "agents"
 WORKSPACE_ROOT = "/tmp/utu_webui_workspace"
@@ -101,8 +108,10 @@ class WebSocketHandler(tornado.websocket.WebSocketHandler):
         self.example_query = example_query
 
     async def prepare(self):
+        bind_ip = self.settings.get("bind_ip")
+        require_trusted_host(self, bind_ip)
         require_token(self)
-        if not is_origin_allowed(self, self.request.headers.get("Origin")):
+        if not is_origin_allowed(self, self.request.headers.get("Origin"), bind_ip):
             raise tornado.web.HTTPError(403, reason="Cross origin websockets not allowed")
         if self.default_config_filename:
             logging.info("instantiate default agent")
@@ -121,7 +130,7 @@ class WebSocketHandler(tornado.websocket.WebSocketHandler):
         session.clean_up_workspace()
 
     def check_origin(self, origin):
-        return is_origin_allowed(self, origin)
+        return is_origin_allowed(self, origin, self.settings.get("bind_ip"))
 
     def _get_config_name(self):
         return os.path.relpath(self.default_config_filename)
@@ -384,10 +393,12 @@ class FileUploadHandler(tornado.web.RequestHandler):
         self.workspace = workspace
 
     def prepare(self):
+        bind_ip = self.settings.get("bind_ip")
+        require_trusted_host(self, bind_ip)
         if self.request.method != "OPTIONS":
             require_token(self)
         origin = self.request.headers.get("Origin")
-        if not is_origin_allowed(self, origin):
+        if not is_origin_allowed(self, origin, bind_ip):
             raise tornado.web.HTTPError(403, reason="Cross origin upload not allowed")
         if origin:
             self.set_header("Access-Control-Allow-Origin", origin)
@@ -443,7 +454,7 @@ class WebUIAgents:
                 ),
                 (
                     r"/",
-                    tornado.web.RedirectHandler,
+                    RootRedirectHandler,
                     {"url": "/index.html"},
                 ),
                 (r"/upload", FileUploadHandler, {"workspace": self.workspace}),
@@ -455,10 +466,13 @@ class WebUIAgents:
             ],
             debug=autoload,
             max_body_size=MAX_UPLOAD_SIZE + 1024 * 1024,
+            # Read by every handler: which names this server answers to (see utu.ui.security).
+            bind_ip=getattr(self, "bind_ip", None),
         )
 
     async def __launch(self, port: int = 8848, ip: str = "127.0.0.1", autoload: bool | None = None):
         ensure_safe_bind(ip)
+        self.bind_ip = ip
         app = self.make_app(autoload=autoload)
         app.listen(port, address=ip)
         logging.info(f"Server started at http://{ip}:{port}/")
