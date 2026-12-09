@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.6 - 2026-12-07
+- security(webui): every request now passes a server-side `Host` check (loopback names on the server's own port, or `UTU_WEBUI_ALLOWED_HOSTS`), and the same-origin check compares scheme, host and port instead of trusting the request's own `Host` header. Before, a page using DNS rebinding could drive a local WebUI over `/ws`, switch to a shell-enabled example agent and run commands as the operator (external report). Fix in `ad76d37`. Upgrade if you run the WebUI, especially with the default local setup. A non-loopback bind without `UTU_WEBUI_ALLOWED_HOSTS` still accepts any `Host`; it carries a token, and setting the variable is the way to tighten it.
+- build(deps): require `crawl4ai>=0.9.0` (CVE-2026-53753, SC-2026-5606).
+
 ## v0.1.5 - 2026-11-09
 - security(react): `ReactConverter` no longer `eval()`s the model's `Action:` text; non-JSON actions are parsed with `ast.literal_eval` and must be a dict with `name` and `arguments`. Before, with `runner: react`, a prompt-injected `Action:` could execute arbitrary Python on the host (TSRC report). Upgrade if you use the ReAct runner.
 
