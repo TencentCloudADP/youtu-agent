@@ -134,7 +134,9 @@ UTU_WEBUI_ALLOW_INSECURE=false
 UTU_WEBUI_ALLOWED_ORIGINS=
 # Extra host names the WebUI answers to, comma separated, e.g. "dev.internal, agent.example:8848"; without a port
 # any port matches. Loopback names (127.0.0.1, localhost, [::1]) are always accepted on the server's own port.
-# Required for a non-loopback bind reached by a public name (reverse proxy); a loopback bind accepts nothing else.
+# Set it on a non-loopback bind reached by a public name (reverse proxy) to restrict which Host is served;
+# without it such a bind accepts any syntactically valid Host (the token still applies). A loopback bind
+# accepts nothing else.
 UTU_WEBUI_ALLOWED_HOSTS=
 # Whether to enable auto reload for tornado server
 UTU_WEBUI_AUTOLOAD=false
