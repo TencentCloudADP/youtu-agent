@@ -32,7 +32,7 @@ Here are the currently available environment implementations.
 | `e2b` | `E2BEnv` | Cloud-based code interpreter | ⭐ **Recommended** for code execution |
 | `browser_e2b` | `BrowserE2BEnv` | Cloud-based browser automation | ⭐ **Recommended** for web tasks |
 | `shell_local` | `ShellLocalEnv` | Local shell with workspace | Use for local development only |
-| `browser_docker` | `BrowserEnv` | Docker-based browser | Use if E2B is unavailable |
+| `browser_docker` | [`BrowserEnv`](#browserenv) | Docker-based browser | Requires a prebuilt browser service image |
 | `base` | `BasicEnv` | No environment | For simple tasks without execution |
 
 
@@ -59,6 +59,19 @@ This is an environment that gives the agent control over a fully-featured, inter
 - **Architecture**: `BrowserEnv` runs a browser automation service inside a **Docker container**. This ensures that each agent session is completely isolated and has a clean, predictable browser environment.
 - **State**: The state represents the current content of the web page. It is updated after every action (e.g., clicking an element, navigating to a URL), giving the agent feedback on the result of its last action.
 - **Tools**: Tools are provided dynamically by the browser service running in the container. `BrowserEnv` acts as a **proxy**: it discovers the available tools (e.g., `go_to_url`, `click_element`, `input_text`) and makes them available to the agent. When the agent calls a tool, `BrowserEnv` forwards the request to the Docker container for execution.
+
+**Image prerequisite.** The Docker manager expects a local image tagged `env_browser_chromium:latest`.
+This repository does not include a Dockerfile or a pull command for that image. The [Docker quickstart](./docker.md)
+builds the Youtu-Agent Web UI image. The browser service image must provide a readiness endpoint at `/ping`
+and a Streamable HTTP MCP endpoint at `/mcp/` on container port `9001`.
+
+If you already have the compatible image, check that Docker can find it before selecting `browser_docker`:
+
+```bash
+docker image inspect env_browser_chromium:latest
+```
+
+If the image is unavailable, use [BrowserE2BEnv](#browsere2benv) with the `examples/e2b/e2b_browser` agent configuration.
 
 ### E2BEnv
 
